@@ -102,7 +102,14 @@ function DxHome() {
                       <span style={{ fontSize: 10, fontWeight: 700, color: TEC_COLORS.gold, border: `1px solid ${TEC_COLORS.gold}44`, borderRadius: 999, padding: '2px 8px' }}>{sd.scope}</span>
                     </div>
                     <div style={{ fontSize: 12, color: TEC_COLORS.subtext, marginTop: 5, lineHeight: 1.5 }}>{sd.purpose}</div>
-                    <div style={codeBox} onClick={() => copy(sd.install, sd.id)} role="button" title="Copy">
+                    <div
+                      style={codeBox}
+                      onClick={() => copy(sd.install, sd.id)}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copy(sd.install, sd.id); } }}
+                      role="button"
+                      tabIndex={0}
+                      title="Copy"
+                    >
                       {sd.install}  {copied === sd.id ? '✓ copied' : ''}
                     </div>
                   </div>
