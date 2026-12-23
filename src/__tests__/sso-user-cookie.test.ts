@@ -44,6 +44,7 @@ const signIn = async () => {
     .setExpirationTime('5m')
     .sign(new TextEncoder().encode(SECRET));
   const u = new URL('/api/auth/sso-callback', ORIGIN);
+  u.searchParams.set('go', '1'); // the tab asking, after sso-opening-page.ts
   u.searchParams.set('token', t);
   u.searchParams.set('redirect', '/app');
   return GET(new NextRequest(u));
