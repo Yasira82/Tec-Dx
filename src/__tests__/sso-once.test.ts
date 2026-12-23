@@ -42,6 +42,7 @@ const token = (jti: string | null) => {
 };
 const land = async (jti: string | null) => {
   const u = new URL('/api/auth/sso-callback', ORIGIN);
+  u.searchParams.set('go', '1'); // the tab asking, after sso-opening-page.ts
   u.searchParams.set('token', await token(jti));
   return GET(new NextRequest(u));
 };
@@ -77,7 +78,7 @@ describe('the landing', () => {
   it('refuses a token another instance already used — and sets nothing', async () => {
     answer(200, { first: false });
     const res = await land('jti-b');
-    expect(res.status).toBe(307);
+    expect(signedIn(res)).toBe(false); // the page marks the tab and goes on (sso-replayed-handoff.test.ts)
     expect(res.headers.get('set-cookie')).toBeNull();
   });
 
