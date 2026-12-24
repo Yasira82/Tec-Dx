@@ -16,9 +16,11 @@ import { piSession } from '@/lib/pi/pi-session';
 import { selfSignIn } from '@/lib/pi/self-sign-in';
 import { wasCounted, rememberCounted, currentUsername } from '@/lib/pi/counted-once';
 import { looksLikePiBrowser } from '@/lib/pi/pi-browser';
+import { enteredByHandoff } from '@/lib/pi-payment';
 
 export function PiWarmup() {
   useEffect(() => {
+    let stopWaiting = () => {};
     const w = window as unknown as {
       __TEC_PI_READY?: boolean;
       __TEC_PI_FOREIGN_SESSION?: boolean;
@@ -39,6 +41,15 @@ export function PiWarmup() {
       const who = await currentUsername();
       if (wasCounted(who)) { piSession.announceCountedVisit(); return; }
       piSession.onSignedIn(() => rememberCounted(piSession.username ?? who));
+      // Opened from the Hub and already signed in: wait for the visitor's first touch. Pi Browser leaves a handshake
+      // nobody tapped for unanswered in such a tab, and the payment tap then asked a second time while the first was
+      // open — it answers neither of two (one-handshake-at-a-time.test.tsx). The payment joins this one.
+      if (who && enteredByHandoff()) {
+        const first = () => piSession.warm({ tapped: true });
+        window.addEventListener('click', first, { once: true, capture: true });
+        stopWaiting = () => window.removeEventListener('click', first, { capture: true });
+        return;
+      }
       piSession.warm();
       // A standalone visit (the Quest, the campaign, Pi Browser's own app list)
       // arrives with no session of its own. The handshake just started is what
@@ -47,10 +58,10 @@ export function PiWarmup() {
       void selfSignIn();
     };
 
-    if (w.__TEC_PI_READY === true) { warm(); return; }
+    if (w.__TEC_PI_READY === true) { warm(); return () => stopWaiting(); }
 
     window.addEventListener('tec-pi-ready', warm, { once: true });
-    return () => window.removeEventListener('tec-pi-ready', warm);
+    return () => { window.removeEventListener('tec-pi-ready', warm); stopWaiting(); };
   }, []);
 
   return null;
