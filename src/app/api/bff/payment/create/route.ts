@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { APP_SOURCE } from '@/lib/app-source';
 import { networkMetadata } from '@/lib/pi-network';
 import { gatewayFetch } from '@/lib/gateway-fetch';
-import { log } from '@/lib/observability/logger';
 
 // ── ADR-009 canonical payment contract — identical across all TEC apps ──
 //   gateway path:  ${GW}/api/payment/create  (gateway rewrites ^/api/payment → /payments)
@@ -75,7 +74,6 @@ export async function POST(req: NextRequest) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) console.error('[bff/payment/create] gateway error:', res.status, JSON.stringify(data));
-    else log.info('payment.created'); // with no `payment.approved` after it: Pi never opened the wallet
     return NextResponse.json(data, { status: res.status });
   } catch (err) {
     console.error('[bff/payment/create] network error:', (err as Error).message);
