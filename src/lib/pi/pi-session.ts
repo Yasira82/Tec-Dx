@@ -57,8 +57,6 @@ const resolveIncomplete = async (incomplete: unknown): Promise<void> => {
 
 let authenticated = false;
 let inFlight: Promise<boolean> | null = null;
-// The handshake in flight was started by a tap. Pi Browser is answering that one: a second would silence both.
-let inFlightTapped = false;
 // Pi answered a handshake in THIS app (F3, #47). What Pi itself counts for a `.pi`
 // domain is a KYC'd Pioneer who signed in with Pi in the app — so this, not a page
 // load, is the moment a visit is a visit (ArrivalReport waits for it).
@@ -116,18 +114,15 @@ export const piSession = {
    * while the same app opened from Pi's own list paid at once (owner, phone,
    * 2026-10-02). Ecommerce has always authenticated afresh at the tap, and paid
    * from the grid the same day. (tec-template-base #45)
-   *
-   * A handshake that a tap started (`tapped`, or `fresh` itself) is joined even then: two at once get no answer.
    */
-  ensureAuth(opts: { fresh?: boolean; tapped?: boolean } = {}): Promise<boolean> {
+  ensureAuth(opts: { fresh?: boolean } = {}): Promise<boolean> {
     if (this.isAuthenticated) return Promise.resolve(true);
     // Each outcome is written for /pi-test (lib/pioneer/arrival-trace): when a
     // campaign mission stays unticked, the phone shows which step stopped.
     if (isForeignSession()) { writeTrace(SIGNIN_TRACE, { result: 'foreign-session' }); return Promise.resolve(false); }
     if (!PiRuntime.isAvailable()) { writeTrace(SIGNIN_TRACE, { result: 'no-sdk' }); return Promise.resolve(false); }
 
-    if (!inFlight || (opts.fresh && !inFlightTapped)) {
-      inFlightTapped = Boolean(opts.fresh || opts.tapped);
+    if (!inFlight || opts.fresh) {
       // A superseded handshake (the warm-up a fresh tap stepped past) may still
       // settle later; only the CURRENT one may write the outcome.
       const gen = ++generation;
@@ -186,8 +181,8 @@ export const piSession = {
   },
 
   /** Fire-and-forget warm-up. Failure is silent: the tap will simply retry. */
-  warm(opts: { tapped?: boolean } = {}): void {
-    void this.ensureAuth(opts);
+  warm(): void {
+    void this.ensureAuth();
   },
 
   /**
