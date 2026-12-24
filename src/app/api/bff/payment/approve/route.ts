@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { gatewayFetch } from '@/lib/gateway-fetch';
+import { log } from '@/lib/observability/logger';
 
 // CSRF enforced ONCE in middleware (double-submit OR first-party Origin).
 // ⚠️ DO NOT add a route-level CSRF check here. (KB C-12 §11; CI guard blocks it.)
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) console.error('[bff/payment/approve] error:', res.status, data?.code ?? 'UNKNOWN');
+    else log.info('payment.approved');
     return NextResponse.json(data, { status: res.status });
   } catch (err) {
     console.error('[bff/payment/approve] network error:', (err as Error).message);
