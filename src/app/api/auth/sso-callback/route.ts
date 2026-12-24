@@ -6,8 +6,6 @@ import { HUB_HOSTS }                 from '@/lib/pi-network';
 import { log }                       from '@/lib/observability/logger';
 import { safePath }                  from '@/lib/safe-path';
 import { firstUse }                  from '@/lib/sso-once';
-import { openingPage }               from '@/lib/sso-opening-page';
-import { replayedPage }              from '@/lib/sso-replayed-page';
 
 // Hub SSO landing — C-123 compliant (Pi Browser Session & Cookie Spec):
 //   LAW 2: Set-Cookie on 3xx responses is dropped by Pi Browser → cookies are
@@ -53,24 +51,7 @@ export async function GET(req: NextRequest) {
     return res;
   };
 
-  // Signed for this app, but used before: the page, with the tab marked as a hand-off (sso-replayed-page.ts).
-  const carryOnMarked = () => {
-    log.warn('auth.sso_callback_unusable', { reason: 'replayed' });
-    return new NextResponse(replayedPage(redirect, DEFAULT_REDIRECT), {
-      status:  200,
-      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
-    });
-  };
-
   if (!token) return carryOn('no_token');
-
-  // Only the tab itself may spend the link (sso-opening-page.ts).
-  if (req.nextUrl.searchParams.get('go') !== '1') {
-    return new NextResponse(openingPage(), {
-      status:  200,
-      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
-    });
-  }
 
   const secret = process.env.SSO_SECRET;
   if (!secret) {
@@ -97,7 +78,7 @@ export async function GET(req: NextRequest) {
   // audit, 21 Nov 2026: it skipped the check entirely). The Hub and this app's pi-login always set one.
   const jti = payload.jti;
   if (typeof jti !== 'string' || !jti) return carryOn('no_jti');
-  if (isJtiUsed(jti)) return carryOnMarked();
+  if (isJtiUsed(jti)) return carryOn('replayed');
 
   const accessToken = payload.accessToken as string;
   const user        = payload.user as Record<string, unknown>;
@@ -105,7 +86,6 @@ export async function GET(req: NextRequest) {
 
   // Once across every instance of every app — or not at all (P6).
   const once = await firstUse(jti, accessToken);
-  if (once === 'replayed') return carryOnMarked();
   if (once !== 'first') return carryOn(once);
   markJtiUsed(jti);
 

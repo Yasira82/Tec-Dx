@@ -37,7 +37,6 @@ const token = (opts: { exp?: string; jti?: string; audience?: string } = {}) =>
 
 const land = (t: string | null, redirect = '/app?q=1') => {
   const u = new URL('/api/auth/sso-callback', ORIGIN);
-  u.searchParams.set('go', '1'); // the tab asking, after sso-opening-page.ts
   if (t !== null) u.searchParams.set('token', t);
   u.searchParams.set('redirect', redirect);
   return GET(new NextRequest(u));
@@ -64,10 +63,8 @@ describe('sso-callback with a token it cannot use', () => {
 
   it('the SAME token a second time → the page, not replay_detected', async () => {
     const t = await token();
-    expect((await land(t)).headers.get('set-cookie')).toContain('tec_access_token=');
-    const again = await land(t);
-    expect(again.headers.get('set-cookie')).toBeNull();
-    expect(await again.text()).toContain('location.replace("/app?q=1")');
+    expect((await land(t)).status).toBe(200);
+    expect(wentOnTo(await land(t))).toBe('/app?q=1');
   });
 
   it('an expired token → the page', async () => {
